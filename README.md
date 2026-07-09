@@ -17,7 +17,7 @@ An extension that allows you to send and receive messages from a Kafka server.
 * It exposes a test service via the KafkaThing Template. 
 * It uses the spring-kafka library and the Thingworx Java SDK.
 
-This extension was tested to work with Thingworx 8.4.4.
+This extension was tested to work with Thingworx 10+
 
 
 
