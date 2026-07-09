@@ -4,10 +4,7 @@
 
 This repository is provided "AS-IS" with **no warranty or support** given. This is not an official or supported product/use case. 
 
-Download the extension package from
-
-https://github.com/ptc-iot-sharing/KafkaThing/releases/download/1.0.91/KafkaExtensions.zip
-
+Download the extension package from the release section. 
 
 **Description**
 
@@ -17,8 +14,14 @@ An extension that allows you to send and receive messages from a Kafka server.
 * It exposes a test service via the KafkaThing Template. 
 * It uses the spring-kafka library and the Thingworx Java SDK.
 
-This extension was tested to work with Thingworx 10+
+The latest release v1.2.0 brings several updates and improvements to the Kafka Extension:
 
+> added supoort for Security Protocol (Sasl Mechanism)
+> added 3 new services: isListening(), startListening(), stopListening() which control the backgriund listener of Kafka Extension
+> added supoort for existing sendMessage() service so the user can also select the desired partition
+> added a new event called "KafkaMessageReceived" - that is fired when a new message arrives on the configured Kafka topic
+> release supports Thingworx 10+
+> released as extension-only (no Building Block xml to import)
 
 
 ### Configuration
