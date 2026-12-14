@@ -4,25 +4,17 @@
 
 This repository is provided "AS-IS" with **no warranty or support** given. This is not an official or supported product/use case. 
 
-Download the extension package from the release section. 
+Download the extension package and user manual from the [1.2.0 release](https://github.com/Velotic-Field/KafkaBlock/releases/tag/1.2.0).
 
 **Description**
 
 An extension that allows you to send and receive messages from a Kafka server. 
 
-* It implements a basic producer and consumer. 
-* It exposes a test service via the KafkaThing Template. 
-* It uses the spring-kafka library and the Thingworx Java SDK.
+The 1.2.0 source uses the Apache Kafka client and runs on ThingWorx 10.0 or later. It supports SASL/PLAIN authentication, partition selection when sending messages, and a background consumer that raises the KafkaMessageReceived event.
 
-The latest release v1.2.0 brings several updates and improvements to the Kafka Extension:
+### Build from source
 
-> added supoort for Security Protocol (Sasl Mechanism)
-> added 3 new services: isListening(), startListening(), stopListening() which control the backgriund listener of Kafka Extension
-> added supoort for existing sendMessage() service so the user can also select the desired partition
-> added a new event called "KafkaMessageReceived" - that is fired when a new message arrives on the configured Kafka topic
-> release supports Thingworx 10+
-> released as extension-only (no Building Block xml to import)
-
+Use JDK 21 and place the ThingWorx 10.0 Extension SDK JARs in `twx-lib`. Run `./gradlew build` or `.\gradlew.bat build` on Windows. To use an SDK directory elsewhere, pass `-PthingworxSdkDir=/path/to/sdk`. The extension package is written to `build/distributions/KafkaExtension.zip`.
 
 ### Configuration
 
@@ -50,39 +42,13 @@ It is based on [kafka-docker](https://github.com/wurstmeister/kafka-docker). For
 
 To view the status of the Kafka server, it may be useful to install [Kafka-Manager](https://github.com/yahoo/kafka-manager), this will allow you to create topics and verify that the server is alive. You must have at least one topic defined in order for the test to complete. 
 
-Once you have imported the extension into Thingworx, use the KafkaThing Template to create a Thing. On the configuration page, for the serverName, specify the hostname or IP address and the port for the Kafka server (not the Zookeeper).  
-
-Currently it is necessary to **set the Kafka server configuration directly in the source** (KafkaThing.java, line 79-90) and re-build the extension, due to a bug.
-
-No authentication is implemented in the current release.
-
-``````
-    private String _serverName = "localhost:9092";
-    private String _clientID = "client1";
-    private String _topicName = "demo";
-    private String _groupID = "consumerGroup1";
-    private Integer _timeout = 100;
-
-    //default config
-    public String KAFKA_BROKERS = this._serverName;
-    public static Integer MESSAGE_COUNT = 1000;
-    public static String CLIENT_ID = "client1";
-    public static String TOPIC_NAME = "demo";
-``````
+After importing the extension, create a Thing from the KafkaThing template. Set the Kafka bootstrap server, topic, consumer group, and poll timeout in its ConnectionInfo configuration. For SASL/PLAIN, configure the username, password, security protocol, and SASL mechanism there.
 
 ### Services
 
-Navigate to the Services section of the Thing and you can run: 
-
-* **runConnectivityTest**. Specify a topic name (that you have previously set up), then Execute. If a successful connection is made the result will be 'Test Complete', and it will only take 1-2 seconds to execute. In the Monitoring section of Thingworx, in the Application Log you should see something like:
-
-```
-received: ConsumerRecord(topic = topic1, partition = 0, leaderEpoch = 0, offset = 2, CreateTime = 1573806098140, serialized key size = 4, serialized value size = 3, headers = RecordHeaders(headers = [], isReadOnly = false), key = 0, value = baz) 
-```
-
-* **sendMessage**. Specify a topic name, a message content(i.e. "Hello from TWX") and optionally a message key (integer).  Execute to send the message to the server.
-* **receiveMessages**. Specify a topic name, the datashape(download and import into Thingworx [kafkaConsumer](https://github.com/ptc-iot-sharing/KafkaThing/tree/master/twx) datashape), a maximum amount of messages to wait for before returning the infotable, and a consumer group name. This service returns an infotable with the messages received (up to when the max message count is reached). The infotable returned contains value, key, offset, and headers as STRING objects.
-
+- **sendMessage** sends a string message to a topic with an optional string key and integer partition.
+- **receiveMessages** reads records from a topic into an InfoTable. Supply a Data Shape with string fields named value, key, offset, and partition. You can also set a message limit, a consumer group, and whether to read from the beginning of the assigned partitions.
+- **startListening**, **stopListening**, and **isListening** control and report the status of the background listener.
 
 ## Online Documentation
 
@@ -92,5 +58,4 @@ comprehensive documentation, visit:
 * [Basic Overview of Kafka](https://www.cloudkarafka.com/blog/2016-11-30-part1-kafka-for-beginners-what-is-apache-kafka.html)
 
 - [Kafka Documentation](https://kafka.apache.org/documentation/)   
-- [Spring Kafka](https://docs.spring.io/spring-kafka/docs/current/reference/html/#introduction)
-- [Kafka Clients](https://docs.spring.io/spring-kafka/docs/current/reference/html/#introduction)
+- [Apache Kafka Java client](https://kafka.apache.org/documentation/#api)

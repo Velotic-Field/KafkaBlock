@@ -27,3 +27,5 @@ local.log
 *.err
 *.iml
 /.gradle
+/build/
+/twx-lib/
