@@ -1,4 +1,4 @@
-# KafkaBlock for ThingWorx
+# KafkaBlock
 
 KafkaBlock lets a ThingWorx Thing publish messages to Apache Kafka, read records into an InfoTable, and listen for incoming messages in the background.
 
