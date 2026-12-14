@@ -1,61 +1,102 @@
-# KafkaThing
+# KafkaBlock for ThingWorx
 
-**Disclaimer**
+KafkaBlock lets a ThingWorx Thing publish messages to Apache Kafka, read records into an InfoTable, and listen for incoming messages in the background.
 
-This repository is provided "AS-IS" with **no warranty or support** given. This is not an official or supported product/use case. 
+**Latest release:** [KafkaBlock 1.2.0](https://github.com/Velotic-Field/KafkaBlock/releases/tag/1.2.0) for ThingWorx 10.0 or later. The release includes the extension ZIP and a user manual.
 
-Download the extension package and user manual from the [1.2.0 release](https://github.com/Velotic-Field/KafkaBlock/releases/tag/1.2.0).
+## Install and configure
 
-**Description**
+1. Download `KafkaExtension.zip` from the release and import it in ThingWorx Composer.
+2. Create a Thing from the `KafkaThing` template.
+3. In the Thing's `ConnectionInfo` table, set `serverName` to the Kafka bootstrap address in `host:port` form. Set the client ID, default topic, consumer group, and poll timeout in seconds.
+4. For a SASL/PLAIN broker, set the username, password, security protocol, and SASL mechanism to match the broker. For the local plaintext broker below, leave the username and password blank.
 
-An extension that allows you to send and receive messages from a Kafka server. 
+### Services and events
 
-The 1.2.0 source uses the Apache Kafka client and runs on ThingWorx 10.0 or later. It supports SASL/PLAIN authentication, partition selection when sending messages, and a background consumer that raises the KafkaMessageReceived event.
+| Service or event | Purpose |
+| --- | --- |
+| `sendMessage` | Publish a string message to a topic with an optional string key and partition number. |
+| `receiveMessages` | Read records into an InfoTable. Supply a Data Shape with string fields `value`, `key`, `offset`, and `partition`. You can also set a message limit, a consumer group, and whether to read from the beginning of the assigned partitions. |
+| `startListening`, `stopListening`, `isListening` | Control and check the background listener for the configured topic. |
+| `KafkaMessageReceived` | The background listener raises this event for incoming records. It references the `KafkaMessageEventShape` Data Shape. See the release manual for event setup. |
 
-### Build from source
+## Try it with Kafka in Docker
 
-Use JDK 21 and place the ThingWorx 10.0 Extension SDK JARs in `twx-lib`. Run `./gradlew build` or `.\gradlew.bat build` on Windows. To use an SDK directory elsewhere, pass `-PthingworxSdkDir=/path/to/sdk`. The extension package is written to `build/distributions/KafkaExtension.zip`.
+This single-broker KRaft example uses the official Apache Kafka 3.9.1 image. It uses plaintext and binds the host port to loopback for local development.
 
-### Configuration
+Save this as `compose.yaml` in an empty directory.
 
-If you don't have a Kafka server already running, you can easily create one with docker-compose. Here is the docker-compose.yml file that was used for development.
-
-```
-version: '2'
+```yaml
 services:
-  zookeeper:
-    image: wurstmeister/zookeeper
-    ports:
-      - "2181:2181"
   kafka:
-    build: .
+    image: apache/kafka:3.9.1
     ports:
-      - "9092"
+      - "127.0.0.1:19092:19092"
     environment:
-      KAFKA_ADVERTISED_HOST_NAME: 10.128.49.181
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://127.0.0.1:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+networks:
+  default:
+    name: kafkablock-dev
 ```
 
-It is based on [kafka-docker](https://github.com/wurstmeister/kafka-docker). For the Kafka advertised hostname, when doing this type of setup specify the IP address of the host machine.
+Start the broker, then create the demo topic. If Kafka is still starting, wait a few seconds and retry the topic command.
 
-To view the status of the Kafka server, it may be useful to install [Kafka-Manager](https://github.com/yahoo/kafka-manager), this will allow you to create topics and verify that the server is alive. You must have at least one topic defined in order for the test to complete. 
+```sh
+docker compose up -d
+docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic twx-demo --partitions 1 --replication-factor 1
+```
 
-After importing the extension, create a Thing from the KafkaThing template. Set the Kafka bootstrap server, topic, consumer group, and poll timeout in its ConnectionInfo configuration. For SASL/PLAIN, configure the username, password, security protocol, and SASL mechanism there.
+- **ThingWorx running on the Docker host.** Use `127.0.0.1:19092` as `serverName`.
+- **ThingWorx running in Docker.** Run `docker network connect kafkablock-dev thingworx`, substituting your ThingWorx container name. Use `kafka:9092` as `serverName`.
 
-### Services
+Set `topicName` to `twx-demo` and run `sendMessage` with that topic and a message such as `Hello from ThingWorx`. To verify the message arrived, read the first record from the demo topic.
 
-- **sendMessage** sends a string message to a topic with an optional string key and integer partition.
-- **receiveMessages** reads records from a topic into an InfoTable. Supply a Data Shape with string fields named value, key, offset, and partition. You can also set a message limit, a consumer group, and whether to read from the beginning of the assigned partitions.
-- **startListening**, **stopListening**, and **isListening** control and report the status of the background listener.
+```sh
+docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic twx-demo --from-beginning --max-messages 1 --timeout-ms 10000
+```
 
-## Online Documentation
+When finished, disconnect the ThingWorx container from `kafkablock-dev` if you attached it, then run `docker compose down`. For more broker commands, see the [Apache Kafka 3.9 quickstart](https://kafka.apache.org/39/getting-started/quickstart/).
 
-This README file only contains basic setup instructions.  For more
-comprehensive documentation, visit:
+## Build from source
 
-* [Basic Overview of Kafka](https://www.cloudkarafka.com/blog/2016-11-30-part1-kafka-for-beginners-what-is-apache-kafka.html)
+Use JDK 21 and place the ThingWorx 10.0 Extension SDK JARs in `twx-lib`. Run `./gradlew build` or `.\gradlew.bat build` on Windows. To use an SDK directory elsewhere, pass `-PthingworxSdkDir=/path/to/sdk`. The package is written to `build/distributions/KafkaExtension.zip`.
 
-- [Kafka Documentation](https://kafka.apache.org/documentation/)   
-- [Apache Kafka Java client](https://kafka.apache.org/documentation/#api)
+<!-- VELOTIC-LEGAL-START (INTERIM) -->
+### Disclaimer
+This sample code is not a Velotic product, is not supported by Velotic, and has not been reviewed for security. Velotic will not accept support cases for it and has no obligation to maintain, update or fix it. It was written for specific product versions at a specific point in time and may not work with other versions. You assume all risk of using it, including security risk.
+
+### License
+MIT License
+
+Copyright (c) 2026 InnovatePro Management USA LLC d/b/a Velotic
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+<!-- VELOTIC-LEGAL-END -->
+
+Third-party dependencies retain their respective licenses.
